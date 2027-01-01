@@ -1,0 +1,38 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Use the same Python version as the devcontainer, so Dependabot's
+      # base-image PRs are tested against the Python they upgrade to.
+      - name: Read Python version from Dockerfile
+        id: python
+        run: |
+          version=$(sed -n 's/^FROM python:\([0-9.]*\)-.*/\1/p' .devcontainer/Dockerfile)
+          if [ -z "$version" ]; then
+            echo "Could not read Python version from .devcontainer/Dockerfile" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ steps.python.outputs.version }}
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run tests
+        run: python -m unittest discover -v -s . -p "test_*.py"
