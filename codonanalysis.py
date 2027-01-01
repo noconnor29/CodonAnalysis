@@ -1,25 +1,23 @@
-import sys, re, csv, os.path
+import sys
+import re
+import csv
+import os.path
 from pathlib import Path
-# pip install python-dotenv
 from dotenv import load_dotenv
 load_dotenv()
 
 """Functions"""
 def main():
-    global sourceLocation
     sourceLocation = (input('Enter path to .seq files: ').replace("'",""))
     # TESTING ONLY
     #sourceLocation = str(TEST_SOURCE_FILES)
     print(str(sourceLocation))
     menu()
-    global isCoding
     isCoding = getOrientation()
-    global startSeqDNA
     startSeqDNA = getStart()
-    global stopSeqDNA
     stopSeqDNA = getTag()
-    createOutFile(sourceLocation)
-    processFiles(sourceLocation)
+    outfile = processFiles(sourceLocation, isCoding, startSeqDNA, stopSeqDNA)
+    print('\nResults: ' + outfile)
 
 def menu():
     print('Strand Orientation:')
@@ -42,17 +40,19 @@ def getOrientation():
 
 def getStart():
     tag = input("Enter Nucleotides of Start Sequence. Press [Enter] for '" + START_TAG +"': ")
+    tag = tag.strip().upper()
     if tag == '':
-        return str(START_TAG)
+        return START_TAG
     else:
-        return str(tag)
+        return tag
 
 def getTag():
     tag = input('Enter Nucleotides of Tag. Press [Enter] for Myc-tag: ')
+    tag = tag.strip().upper()
     if tag == '':
-        return 'GAACAAAAGCTTATTTCTGAAGAGGACTTG'
+        return MYC_TAG
     else:
-        return str(tag)
+        return tag
 
 def findFirst(sequence, target, forward=True, index=0):
     if forward == True:
@@ -85,10 +85,11 @@ def reverse(input):
 def complement(input):
     inputComplement = []
     for base in input:
-        inputComplement.append(baseComplement.get(base))
+        # Unrecognized characters become 'N' rather than None, which would break ''.join()
+        inputComplement.append(baseComplement.get(base, 'N'))
     return inputComplement
 
-def transform(sequence):
+def transform(sequence, isCoding):
     if not isCoding:
         return complement(reverse(sequence))
     else:
@@ -111,37 +112,36 @@ def aa2dna(string):
         stringDNAlist.append(key_list[val])
     return ''.join(stringDNAlist)
 
-def createOutFile(path):
-    fields = ['Source File', 'Sample_Name', 'Chromat_id', 'Read_id',
-              'Version', 'Length', 'Original Seq',
-              'Transformed Seq', 'ORF', 'ORF Base Count', 'In Frame',
-              'Amino Seq']
-    global outfile
-    outfile = (path + '/results_' + os.path.basename(path) + '.csv')
-    with open(outfile, 'w') as csvfile:
-        filewriter = csv.writer(csvfile)
-        filewriter.writerow(fields)
+def outFilePath(path):
+    return (path + '/results_' + os.path.basename(path) + '.csv')
 
-def processFiles(path):
-    source_files = Path(path).glob('*.seq')
-    for file in source_files:
-        with file.open('r') as f:
-            values = []
-            values.append(os.path.basename(file))
-            data = f.readlines()
-            """extract attributes from 1st line"""
-            values.extend(re.findall(r'(?<=\=)\w+', data[0]))
-            """process sequence from 2nd line, append to values"""
-            values.extend(analyze(data[1]))
-            """write values to file"""
-            with open(outfile, 'a') as f:
-                csv.writer(f).writerow(values)
-    print('\nResults: ' + outfile)
+def parseHeader(line):
+    """Map 'key=value' pairs in a .seq header line onto HEADER_FIELDS (case-insensitive)."""
+    pairs = {key.lower(): value for key, value in re.findall(r'(\w+)=(\S*)', line)}
+    return {field: pairs.get(field.lower(), '') for field in HEADER_FIELDS}
 
-def analyze(sequence: str):
-    seqDNA = sequence.upper()
-    #transformedDNA = transform(seqDNAlist)
-    transformedDNA = transform(list(seqDNA))
+def processFile(file, isCoding, startSeqDNA, stopSeqDNA):
+    with Path(file).open('r') as f:
+        data = f.readlines()
+    row = {'Source File': os.path.basename(file)}
+    """extract attributes from 1st line"""
+    row.update(parseHeader(data[0]))
+    """process sequence from 2nd line"""
+    row.update(zip(RESULT_FIELDS, analyze(data[1], isCoding, startSeqDNA, stopSeqDNA)))
+    return row
+
+def processFiles(path, isCoding, startSeqDNA, stopSeqDNA):
+    outfile = outFilePath(path)
+    with open(outfile, 'w', newline='') as csvfile:
+        writer = csv.DictWriter(csvfile, fieldnames=OUTPUT_FIELDS)
+        writer.writeheader()
+        for file in Path(path).glob('*.seq'):
+            writer.writerow(processFile(file, isCoding, startSeqDNA, stopSeqDNA))
+    return outfile
+
+def analyze(sequence: str, isCoding, startSeqDNA, stopSeqDNA):
+    seqDNA = sequence.strip().upper()
+    transformedDNA = transform(list(seqDNA), isCoding)
     """Find index of start, end tag; generate ORF"""
     stopIndex = findFirst(''.join(transformedDNA), stopSeqDNA, True, 0)
     if type(stopIndex) == int:
@@ -185,11 +185,19 @@ dna2amino = {
     'TAC':'Y', 'TAT':'Y', 'TAA':'*', 'TAG':'*',
     'TGC':'C', 'TGT':'C', 'TGA':'*', 'TGG':'W',
 }
+# Includes IUPAC ambiguity codes so antisense processing handles them
 baseComplement = {
-    'A':'T', 'C':'G', 'G':'C', 'T':'A', 'N':'N'
+    'A':'T', 'C':'G', 'G':'C', 'T':'A', 'N':'N',
+    'R':'Y', 'Y':'R', 'K':'M', 'M':'K', 'S':'S', 'W':'W',
+    'B':'V', 'V':'B', 'D':'H', 'H':'D',
 }
+MYC_TAG = 'GAACAAAAGCTTATTTCTGAAGAGGACTTG'
+HEADER_FIELDS = ['Sample_Name', 'Chromat_id', 'Read_id', 'Version', 'Length']
+RESULT_FIELDS = ['Original Seq', 'Transformed Seq', 'ORF', 'ORF Base Count',
+                 'In Frame', 'Amino Seq']
+OUTPUT_FIELDS = ['Source File'] + HEADER_FIELDS + RESULT_FIELDS
 ''' Define common variables in .env file rather than here'''
-START_TAG = os.environ.get("START_TAG")
+START_TAG = (os.environ.get("START_TAG") or 'ATG').strip().upper()
 TEST_SOURCE_FILES = os.environ.get("TEST_SOURCE_FILES")
 
 """Process"""
