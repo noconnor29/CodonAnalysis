@@ -1,4 +1,4 @@
-FROM python:3.14.11-slim-trixie
+FROM python:3.15.3-slim-trixie
 
 ARG USERNAME=dev
 ARG USER_UID=1000
