@@ -4,14 +4,14 @@
 {
   "name": "CodonAnalysis",
   "build": {
-    "dockerfile": "Dockerfile",
+    "dockerfile": "Dockerfile"
   },
   "runArgs": [
     // Map the host user to the container's `dev` user (uid/gid 1000) so files
     // written to the bind-mounted workspace are owned by you on the host.
     "--userns=keep-id:uid=1000,gid=1000",
     // Avoid SELinux relabeling of the workspace bind mount.
-    "--security-opt=label=disable",
+    "--security-opt=label=disable"
   ],
   "remoteUser": "dev",
   // The userns mapping above already aligns UIDs; stop VS Code from rewriting them.
@@ -20,25 +20,24 @@
   "containerEnv": {
     "PYTHONDONTWRITEBYTECODE": "1",
     "PYTHONUNBUFFERED": "1",
-    "PIP_DISABLE_PIP_VERSION_CHECK": "1",
+    "PIP_DISABLE_PIP_VERSION_CHECK": "1"
   },
   "customizations": {
     // Zed ships Python support (basedpyright, ruff) built in; list any extra
     // Zed extensions here if needed.
     "zed": {
-      "extensions": [],
+      "extensions": []
     },
     "vscode": {
       "extensions": [
         "ms-python.python",
-        "ms-python.vscode-pylance",
+        "ms-python.vscode-pylance"
       ],
       "settings": {
         "python.defaultInterpreterPath": "/usr/local/bin/python",
         "python.testing.unittestEnabled": true,
-        "python.testing.pytestEnabled": false,
-        "python.testing.unittestArgs": ["-v", "-s", ".", "-p", "test_*.py"],
-      },
-    },
-  },
+        "python.testing.unittestArgs": ["-v", "-s", ".", "-p", "test_*.py"]
+      }
+    }
+  }
 }

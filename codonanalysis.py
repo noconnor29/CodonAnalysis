@@ -1,9 +1,10 @@
-import sys
-import re
 import csv
 import os.path
+import re
 from pathlib import Path
+
 from dotenv import load_dotenv
+
 load_dotenv()
 
 """Functions"""

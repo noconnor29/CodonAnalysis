@@ -1,0 +1,16 @@
+[
+  {
+    "label": "unittest (class)",
+    "command": "$ZED_CUSTOM_PYTHON_ACTIVE_ZED_TOOLCHAIN",
+    "args": ["-m", "unittest", "$ZED_CUSTOM_PYTHON_TEST_TARGET"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "tags": ["python-unittest-class"]
+  },
+  {
+    "label": "unittest (method)",
+    "command": "$ZED_CUSTOM_PYTHON_ACTIVE_ZED_TOOLCHAIN",
+    "args": ["-m", "unittest", "$ZED_CUSTOM_PYTHON_TEST_TARGET"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "tags": ["python-unittest-method"]
+  }
+]
